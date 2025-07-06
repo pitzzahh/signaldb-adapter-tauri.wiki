@@ -71,7 +71,6 @@ Before getting started, ensure you have:
 
 - 🐛 **Issues**: [GitHub Issues](https://github.com/pitzzahh/signaldb-adapter-tauri/issues)
 - 💬 **Discussions**: [GitHub Discussions](https://github.com/pitzzahh/signaldb-adapter-tauri/discussions)
-- 📧 **Email**: araopeterj@gmail.com
 - ⭐ **Star the repo** if this adapter helps your project!
 
 ## 📄 License
