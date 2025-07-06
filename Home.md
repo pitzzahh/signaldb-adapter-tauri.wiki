@@ -6,9 +6,9 @@ Welcome to the documentation for `@pitzzahh/signaldb-adapter-tauri` - a persiste
 
 New to the SignalDB Tauri Adapter? Start here:
 
-1. [**Installation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation.md) - Install the adapter in your project
-2. [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick-Start.md) - Get up and running quickly
-3. [**Basic Usage**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Basic-Usage.md) - Learn how to use the adapter
+1. [**Installation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) - Install the adapter in your project
+2. [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick-Start) - Get up and running quickly
+3. [**Basic Usage**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Basic-Usage) - Learn how to use the adapter
 
 ## What is SignalDB Tauri Adapter?
 
