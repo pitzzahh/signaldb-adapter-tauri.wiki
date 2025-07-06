@@ -11,10 +11,13 @@ Before installing the adapter, ensure your project meets these requirements:
 - **SignalDB Core v1.x** - For reactive data collections
 - **Node.js 16+** or **Bun** - JavaScript runtime
 
+<!-- REVIEW NEEDED: Are these specific Tauri plugins actually required? -->
+<!-- 
 ### Tauri Plugins
 The adapter requires the following Tauri plugins:
 - `@tauri-apps/plugin-fs` - For filesystem operations
 - `@tauri-apps/api` - For Tauri API access
+-->
 
 ## 🚀 Quick Installation
 
@@ -48,6 +51,8 @@ npm install @signaldb/core
 npm install @tauri-apps/api @tauri-apps/plugin-fs
 ```
 
+<!-- REVIEW NEEDED: This section contains very specific Tauri configuration that may not apply to all projects -->
+<!--
 ### Step 3: Configure Tauri
 
 Add the filesystem plugin to your Tauri configuration in `src-tauri/tauri.conf.json`:
@@ -80,9 +85,26 @@ fn main() {
         .expect("error while running tauri application");
 }
 ```
+-->
 
-## 🔧 Detailed Setup
+## 🔧 Basic Setup
 
+### For Existing Projects
+
+If you're adding the adapter to an existing Tauri project:
+
+1. **Install the adapter and dependencies**:
+   ```bash
+   npm install @pitzzahh/signaldb-adapter-tauri @signaldb/core
+   ```
+
+2. **Import and use** in your frontend code:
+   ```typescript
+   import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+   ```
+
+<!-- REVIEW NEEDED: This section is very prescriptive about project creation -->
+<!--
 ### For New Projects
 
 If you're starting a new Tauri project:
@@ -98,103 +120,7 @@ npm install @signaldb/core @pitzzahh/signaldb-adapter-tauri
 # Install Tauri dependencies
 npm install @tauri-apps/api @tauri-apps/plugin-fs
 ```
-
-### For Existing Projects
-
-If you're adding the adapter to an existing Tauri project:
-
-1. **Install the adapter and dependencies**:
-   ```bash
-   npm install @pitzzahh/signaldb-adapter-tauri @signaldb/core
-   ```
-
-2. **Update your Tauri configuration** to include the filesystem plugin (see Step 3 above)
-
-3. **Import and use** in your frontend code:
-   ```typescript
-   import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
-   ```
-
-## 📦 Package.json Configuration
-
-Here's an example `package.json` with all required dependencies:
-
-```json
-{
-  "name": "my-tauri-app",
-  "private": true,
-  "version": "0.0.0",
-  "dependencies": {
-    "@signaldb/core": "^1.0.0",
-    "@pitzzahh/signaldb-adapter-tauri": "^2.1.0",
-    "@tauri-apps/api": "^2.0.0",
-    "@tauri-apps/plugin-fs": "^2.4.0"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0"
-  }
-}
-```
-
-## 🛠️ Development Environment
-
-### TypeScript Configuration
-
-Ensure your `tsconfig.json` includes proper module resolution:
-
-```json
-{
-  "compilerOptions": {
-    "target": "ES2020",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "strict": true
-  }
-}
-```
-
-### Vite Configuration
-
-If using Vite (common with Tauri), your `vite.config.ts` should include:
-
-```typescript
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  clearScreen: false,
-  server: {
-    port: 1420,
-    strictPort: true,
-    watch: {
-      ignored: ["**/src-tauri/**"]
-    }
-  },
-  envPrefix: ['VITE_', 'TAURI_'],
-  build: {
-    target: 'esnext',
-    minify: !process.env.TAURI_DEBUG ? 'esbuild' : false,
-    sourcemap: !!process.env.TAURI_DEBUG
-  }
-});
-```
-
-## ✅ Verification
-
-After installation, verify everything is working with a simple test:
-
-```typescript
-import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
-
-// Test the installation
-const adapter = createTauriFileSystemAdapter('test.json');
-const collection = new Collection({ persistence: adapter });
-
-console.log('✅ SignalDB Tauri Adapter installed successfully!');
-```
+-->
 
 ## 🚨 Common Issues
 
@@ -216,9 +142,9 @@ If you encounter module resolution errors:
 
 If you get filesystem permission errors:
 
-1. **Check Tauri permissions** in `tauri.conf.json`
-2. **Verify the filesystem plugin** is properly configured
-3. **Ensure base directory** is accessible
+1. **Check your Tauri project's configuration** for filesystem permissions/capability
+2. **Verify the filesystem plugin** is properly configured in your Tauri setup
+3. **Ensure base directory** is accessible with permissions/capabilities
 
 ### Peer Dependency Warnings
 
@@ -244,7 +170,6 @@ If you encounter any issues during installation:
 
 - 🐛 **Report bugs**: [GitHub Issues](https://github.com/pitzzahh/signaldb-adapter-tauri/issues)
 - 💬 **Ask questions**: [GitHub Discussions](https://github.com/pitzzahh/signaldb-adapter-tauri/discussions)
-- 📧 **Contact**: araopeterj@gmail.com
 
 ---
 
