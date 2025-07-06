@@ -79,4 +79,4 @@ This project is licensed under the MIT License - see the [LICENSE](https://githu
 
 ---
 
-**Ready to get started?** Head over to the [Installation Guide](Installation.md) to set up the adapter in your project!
+**Ready to get started?** Head over to the [Installation Guide](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) to set up the adapter in your project!
