@@ -34,7 +34,7 @@ import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
 // Generate a secure key (store this securely!)
 const secretKey = 'your-secret-key-here'; // In production, use environment variables
 
-const adapter = createTauriFileSystemAdapter('secure-data.json', {
+const adapter = createTauriFileSystemAdapter('secure-data', {
   encrypt: async (data) => {
     const jsonData = JSON.stringify(data);
     
@@ -217,7 +217,7 @@ class MultiLayerSecurity {
 
 // Usage
 const security = new MultiLayerSecurity('primary-key', 'secondary-key');
-const adapter = createTauriFileSystemAdapter('multi-secure.json', {
+const adapter = createTauriFileSystemAdapter('multi-secure', {
   encrypt: (data) => security.encryptData(data),
   decrypt: (encrypted) => security.decryptData(encrypted)
 });
@@ -228,7 +228,7 @@ const adapter = createTauriFileSystemAdapter('multi-secure.json', {
 ### Enforce Encryption
 
 ```typescript
-const adapter = createTauriFileSystemAdapter('secure.json', {
+const adapter = createTauriFileSystemAdapter('secure', {
   security: {
     enforceEncryption: true // Throws error if no encrypt/decrypt functions
   }
@@ -265,7 +265,7 @@ const adapter = createTauriFileSystemAdapter('users.json', {
 ### Backup Security
 
 ```typescript
-const adapter = createTauriFileSystemAdapter('data.json', {
+const adapter = createTauriFileSystemAdapter('data', {
   security: {
     createBackups: true,
     maxBackups: 3 // Keep only 3 encrypted backups
@@ -285,7 +285,7 @@ const adapter = createTauriFileSystemAdapter('data.json', {
 // In your Tauri app
 const secretKey = process.env.ENCRYPTION_KEY || 'fallback-key';
 
-const adapter = createTauriFileSystemAdapter('data.json', {
+const adapter = createTauriFileSystemAdapter('data', {
   encrypt: async (data) => {
     const hasher = new Bun.CryptoHasher('sha256', secretKey);
     hasher.update(JSON.stringify(data));
@@ -423,7 +423,7 @@ class AuditLogger {
   }
 }
 
-const adapter = createTauriFileSystemAdapter('audited.json', {
+const adapter = createTauriFileSystemAdapter('audited', {
   encrypt: async (data) => {
     AuditLogger.logEncryption('audited.json', data.length);
     // Your encryption logic
