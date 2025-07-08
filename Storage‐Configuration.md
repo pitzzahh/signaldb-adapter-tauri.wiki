@@ -36,7 +36,7 @@ The following directories are available via Tauri's `BaseDirectory` enum:
 | `Template` | `23` | Template directory | File templates |
 | `Video` | `10` | User's videos directory | Video files |
 
-> **Note**: Platform-specific paths are automatically resolved by Tauri. For detailed platform mappings, refer to the [Tauri path API documentation](https://v2.tauri.app/reference/javascript/api/namespacepath/).
+> **Note**: Platform-specific paths are automatically resolved by Tauri. For detailed platform mappings, refer to the [Tauri path API documentation](https://tauri.app/reference/javascript/api/namespacepath/).
 
 ## Basic Configuration
 
