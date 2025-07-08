@@ -7,8 +7,8 @@ Welcome to the documentation for `@pitzzahh/signaldb-adapter-tauri` - a persiste
 New to the SignalDB Tauri Adapter? Start here:
 
 1. [**Installation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) - Install the adapter in your project
-2. [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick-Start) - Get up and running quickly
-3. [**Usage Examples**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Usage-Examples) - Real-world examples and patterns
+2. [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick%E2%80%90Start) - Get up and running quickly
+3. [**Usage Examples**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Usage%E2%80%90Examples) - Real-world examples and patterns
 
 ## What is SignalDB Tauri Adapter?
 
@@ -61,31 +61,20 @@ users.insert({ id: '1', name: 'John Doe', email: 'john@example.com' });
 ## 📚 Documentation
 
 ### Core Guides
-- 📝 [**Usage Examples**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Usage-Examples) - Real-world examples and patterns
-- 🔐 [**Security Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Security-Guide) - Encryption best practices and examples
-- 📁 [**Storage Configuration**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Storage-Configuration) - Custom directories and file management
-- ⚡ [**Performance Tips**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Performance-Tips) - Optimization strategies
+- 📝 [**Usage Examples**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Usage%E2%80%90Examples) - Real-world examples and patterns
+- 🔐 [**Security Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Security%E2%80%90Guide) - Encryption best practices and examples
+- 📁 [**Storage Configuration**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Storage%E2%80%90Configuration) - Custom directories and file management
+- ⚡ [**Performance Tips**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Performance%E2%80%90Tips) - Optimization strategies
 
 ### Setup & Configuration
-- 🏗️ [**Installation Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) - Step-by-step installation instructions
-- ⚙️ [**Tauri Configuration**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Tauri-Configuration) - Tauri v2 permissions and capabilities setup
-- 🔧 [**API Reference**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/API-Reference) - Complete API documentation
+- 🏗️ [**Installation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) - Step-by-step installation instructions
+- 🚀 [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick%E2%80%90Start) - Get up and running quickly
 
 ### Advanced Topics
-- 🔄 [**Migration Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Migration-Guide) - Upgrading from other adapters
-- 🛡️ [**Error Handling**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Error-Handling) - Robust error handling strategies
-- 📊 [**Data Validation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Data-Validation) - Ensuring data integrity
-- 🔐 [**Encryption Patterns**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Encryption-Patterns) - Advanced encryption techniques
-
-### Integration & Deployment
-- 🏭 [**Production Deployment**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Production-Deployment) - Best practices for production
-- 🧪 [**Testing**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Testing) - Testing strategies and examples
-- 🔄 [**Backup & Recovery**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Backup-Recovery) - Data backup and recovery strategies
+- 🔄 [**Migration Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Migration%E2%80%90Guide) - Upgrading from other adapters
 
 ### Troubleshooting & Support
 - 🔧 [**Troubleshooting**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Troubleshooting) - Common issues and solutions
-- 📋 [**FAQ**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/FAQ) - Frequently asked questions
-- 🚨 [**Known Issues**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Known-Issues) - Current limitations and workarounds
 
 ## 📋 Prerequisites
 
