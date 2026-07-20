@@ -1,577 +1,297 @@
 # Security Guide
 
-This guide covers security best practices and encryption examples for the SignalDB Tauri adapter, including production-ready encryption using Bun's built-in cryptographic functions.
+This guide covers security best practices and encryption for the SignalDB Tauri adapter.
 
 ## Security Overview
 
-The SignalDB Tauri adapter provides multiple layers of security:
+The adapter provides multiple layers of security:
 
-1. **Filename Validation** - Prevents path traversal attacks
-2. **Optional Encryption** - Protects data at rest
-3. **Security Options** - Configurable security policies
-4. **Backup Management** - Secure backup handling
+1. **Filename Validation** — Prevents path traversal attacks (rejects `..`, `/`, `\`, null bytes, and overly long names)
+2. **Built-in AES-256-GCM Encryption** — Authenticated encryption via the Web Crypto API (available in all Tauri v2 webviews)
+3. **Security Options** — Configurable policies: enforce encryption, disable plaintext fallback, custom data validators
+4. **Atomic Writes** — Temp-file + rename pattern prevents data corruption on crash
+5. **Backup Management** — Optional automatic backups with configurable retention
 
-## Basic Encryption with Bun
+---
 
-### Simple Base64 Encryption (Development Only)
+## Built-in Encryption (Recommended)
 
-```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+The adapter ships with a production-ready encryption utility using AES-256-GCM with PBKDF2 key derivation. This is the simplest and safest option.
 
-const adapter = createTauriFileSystemAdapter('data.json', {
-  encrypt: async (data) => btoa(JSON.stringify(data)),
-  decrypt: async (encoded) => JSON.parse(atob(encoded))
-});
-```
-
-> ⚠️ **Warning**: Base64 is NOT encryption - it's only encoding. Use this for development/testing only.
-
-### Production-Ready Encryption with Bun's CryptoHasher
+### Simple Usage
 
 ```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createTauriFileSystemAdapter, createEncryption } from '@pitzzahh/signaldb-adapter-tauri';
 
-// Generate a secure key (store this securely!)
-const secretKey = 'your-secret-key-here'; // In production, use environment variables
+const { encrypt, decrypt } = createEncryption('your-strong-passphrase');
 
-const adapter = createTauriFileSystemAdapter('secure-data', {
-  encrypt: async (data) => {
-    const jsonData = JSON.stringify(data);
-    
-    // Use HMAC-SHA256 for integrity and authenticity
-    const hasher = new Bun.CryptoHasher('sha256', secretKey);
-    hasher.update(jsonData);
-    const signature = hasher.digest('hex');
-    
-    // Combine data and signature
-    const payload = {
-      data: btoa(jsonData), // Base64 encode for transport
-      signature
-    };
-    
-    return JSON.stringify(payload);
-  },
-  
-  decrypt: async (encrypted) => {
-    const payload = JSON.parse(encrypted);
-    const jsonData = atob(payload.data);
-    
-    // Verify signature
-    const hasher = new Bun.CryptoHasher('sha256', secretKey);
-    hasher.update(jsonData);
-    const expectedSignature = hasher.digest('hex');
-    
-    if (payload.signature !== expectedSignature) {
-      throw new Error('Data integrity check failed - possible tampering detected');
-    }
-    
-    return JSON.parse(jsonData);
-  }
-});
-```
-
-### Advanced Encryption with Bun.password
-
-For password-based encryption:
-
-```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
-
-class SecureDataManager {
-  private password: string;
-  
-  constructor(password: string) {
-    this.password = password;
-  }
-  
-  async encryptData(data: any[]): Promise<string> {
-    const jsonData = JSON.stringify(data);
-    
-    // Use Argon2 for key derivation
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const key = await Bun.password.hash(this.password + salt.toString(), {
-      algorithm: 'argon2id',
-      memoryCost: 65536,
-      timeCost: 3
-    });
-    
-    // Create HMAC with derived key
-    const hasher = new Bun.CryptoHasher('sha256', key);
-    hasher.update(jsonData);
-    const signature = hasher.digest('hex');
-    
-    const payload = {
-      data: btoa(jsonData),
-      salt: Array.from(salt),
-      signature
-    };
-    
-    return JSON.stringify(payload);
-  }
-  
-  async decryptData(encrypted: string): Promise<any[]> {
-    const payload = JSON.parse(encrypted);
-    const jsonData = atob(payload.data);
-    const salt = new Uint8Array(payload.salt);
-    
-    // Recreate key with same salt
-    const key = await Bun.password.hash(this.password + salt.toString(), {
-      algorithm: 'argon2id',
-      memoryCost: 65536,
-      timeCost: 3
-    });
-    
-    // Verify signature
-    const hasher = new Bun.CryptoHasher('sha256', key);
-    hasher.update(jsonData);
-    const expectedSignature = hasher.digest('hex');
-    
-    if (payload.signature !== expectedSignature) {
-      throw new Error('Authentication failed - invalid password or corrupted data');
-    }
-    
-    return JSON.parse(jsonData);
-  }
-  
-  createAdapter(filename: string) {
-    return createTauriFileSystemAdapter(filename, {
-      encrypt: (data) => this.encryptData(data),
-      decrypt: (encrypted) => this.decryptData(encrypted),
-      security: {
-        enforceEncryption: true,
-        validateDecryptedData: true
-      }
-    });
-  }
-}
-
-// Usage
-const secureManager = new SecureDataManager('user-provided-password');
-const adapter = secureManager.createAdapter('secure-data.json');
-```
-
-### Multi-Layer Security with Bun
-
-```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
-
-class MultiLayerSecurity {
-  private primaryKey: string;
-  private secondaryKey: string;
-  
-  constructor(primaryKey: string, secondaryKey: string) {
-    this.primaryKey = primaryKey;
-    this.secondaryKey = secondaryKey;
-  }
-  
-  async encryptData(data: any[]): Promise<string> {
-    const jsonData = JSON.stringify(data);
-    
-    // Layer 1: Hash with primary key
-    const hasher1 = new Bun.CryptoHasher('sha256', this.primaryKey);
-    hasher1.update(jsonData);
-    const layer1 = hasher1.digest('hex');
-    
-    // Layer 2: Hash with secondary key
-    const hasher2 = new Bun.CryptoHasher('sha512', this.secondaryKey);
-    hasher2.update(layer1);
-    const layer2 = hasher2.digest('hex');
-    
-    // Create final payload with timestamp
-    const payload = {
-      data: btoa(jsonData),
-      checksum: layer2,
-      timestamp: Date.now(),
-      version: '1.0'
-    };
-    
-    return JSON.stringify(payload);
-  }
-  
-  async decryptData(encrypted: string): Promise<any[]> {
-    const payload = JSON.parse(encrypted);
-    const jsonData = atob(payload.data);
-    
-    // Verify timestamp (optional: reject old data)
-    const age = Date.now() - payload.timestamp;
-    if (age > 24 * 60 * 60 * 1000) { // 24 hours
-      console.warn('Data is older than 24 hours');
-    }
-    
-    // Verify checksum
-    const hasher1 = new Bun.CryptoHasher('sha256', this.primaryKey);
-    hasher1.update(jsonData);
-    const layer1 = hasher1.digest('hex');
-    
-    const hasher2 = new Bun.CryptoHasher('sha512', this.secondaryKey);
-    hasher2.update(layer1);
-    const expectedChecksum = hasher2.digest('hex');
-    
-    if (payload.checksum !== expectedChecksum) {
-      throw new Error('Multi-layer security check failed');
-    }
-    
-    return JSON.parse(jsonData);
-  }
-}
-
-// Usage
-const security = new MultiLayerSecurity('primary-key', 'secondary-key');
-const adapter = createTauriFileSystemAdapter('multi-secure', {
-  encrypt: (data) => security.encryptData(data),
-  decrypt: (encrypted) => security.decryptData(encrypted)
-});
-```
-
-## Security Configuration Options
-
-### Enforce Encryption
-
-```typescript
-const adapter = createTauriFileSystemAdapter('secure', {
+const adapter = createTauriFileSystemAdapter('secure-data.json', {
+  encrypt,
+  decrypt,
   security: {
-    enforceEncryption: true // Throws error if no encrypt/decrypt functions
-  }
+    enforceEncryption: true,
+    allowPlaintextFallback: false, // Never fall back to plaintext
+  },
 });
 ```
 
-### Data Validation
+### Key Rotation
+
+When you need to change passphrases, keep the old one around to read existing data:
 
 ```typescript
-interface User {
-  id: string;
-  name: string;
-  email: string;
+const { encrypt, decrypt } = createEncryption(
+  {
+    1: 'old-passphrase', // Kept for reading legacy data
+    2: 'new-passphrase', // Used for all new writes
+  },
+  { version: 2 },
+);
+
+const adapter = createTauriFileSystemAdapter('secure-data.json', {
+  encrypt,
+  decrypt,
+  security: { enforceEncryption: true, allowPlaintextFallback: false },
+});
+```
+
+### Algorithm Details
+
+| Detail | Value |
+|---|---|
+| Encryption | AES-256-GCM (authenticated — detects tampering) |
+| Key derivation | PBKDF2 with SHA-256, 100,000 iterations (OWASP 2025) |
+| Salt | 16 random bytes per encryption session |
+| IV/Nonce | 12 random bytes per encryption operation |
+| On-disk format | `v{version}:{base64(salt ‖ iv ‖ ciphertext+authTag)}` |
+
+### Passphrase Guidance
+
+- **Use high entropy.** A short dictionary word is the weakest link. Prefer 32+ random characters or a long passphrase.
+- **Store the passphrase securely.** Environment variables, OS keychain, or a Tauri secure store plugin — never hardcode in source.
+- **Key rotation.** Change passphrases periodically using the versioned passphrase map.
+
+---
+
+## Bring Your Own Encryption
+
+If you need a different algorithm or have specific compliance requirements, supply your own `encrypt`/`decrypt` functions. They must match these signatures:
+
+```typescript
+type EncryptFunction<T> = (data: T[]) => Promise<string>;
+type DecryptFunction<T> = (encrypted: string) => Promise<T[]>;
+```
+
+### Example: Web Crypto API (AES-256-GCM)
+
+A minimal custom implementation using the Web Crypto API directly:
+
+```typescript
+async function createGcmEncryption(keyBytes: Uint8Array) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'AES-GCM' },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+
+  return {
+    encrypt: async <T>(data: T[]): Promise<string> => {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const plaintext = new TextEncoder().encode(JSON.stringify(data));
+      const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        plaintext,
+      );
+      // Prepend IV to ciphertext, return as base64
+      const combined = new Uint8Array(iv.byteLength + encrypted.byteLength);
+      combined.set(iv);
+      combined.set(new Uint8Array(encrypted), iv.byteLength);
+
+      let binary = '';
+      for (let i = 0; i < combined.byteLength; i++) {
+        binary += String.fromCharCode(combined[i]);
+      }
+      return btoa(binary);
+    },
+
+    decrypt: async <T>(encrypted: string): Promise<T[]> => {
+      const binary = atob(encrypted);
+      const combined = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        combined[i] = binary.charCodeAt(i);
+      }
+      const iv = combined.slice(0, 12);
+      const ciphertext = combined.slice(12);
+      const decrypted = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        ciphertext,
+      );
+      return JSON.parse(new TextDecoder().decode(decrypted));
+    },
+  };
 }
 
-const adapter = createTauriFileSystemAdapter('users.json', {
+// Usage
+const keyBytes = crypto.getRandomValues(new Uint8Array(32)); // 256-bit key
+const { encrypt, decrypt } = await createGcmEncryption(keyBytes);
+```
+
+### What NOT to do
+
+```typescript
+// ❌ Base64 is NOT encryption — data is fully readable
+encrypt: async (data) => btoa(JSON.stringify(data)),
+decrypt: async (encoded) => JSON.parse(atob(encoded))
+
+// ❌ HMAC is signing, not encryption — data is still readable
+encrypt: async (data) => {
+  const json = JSON.stringify(data);
+  const signature = new Bun.CryptoHasher('sha256', key).update(json).digest('hex');
+  return JSON.stringify({ data: btoa(json), signature });
+}
+```
+
+Base64 and HMAC provide **no confidentiality**. Anyone who reads the file can see the data. Use authenticated encryption (like AES-256-GCM) for data-at-rest protection.
+
+---
+
+## Security Options Reference
+
+```typescript
+interface SecurityOptions {
+  /** Throw if encrypt/decrypt not provided (default: false) */
+  enforceEncryption: boolean;
+
+  /** Fall back to plaintext JSON if decryption fails (default: false).
+   *  ⚠️ Enabling this weakens security — only use for migration periods. */
+  allowPlaintextFallback: boolean;
+
+  /** Validate decrypted data structure (default: true) */
+  validateDecryptedData: boolean;
+
+  /** Whether callback errors propagate to the caller (default: false) */
+  propagateCallbackErrors: boolean;
+
+  /** Custom type guard for decrypted data validation */
+  dataValidator: <T>(data: unknown) => data is T[];
+
+  /** Create backup files before each save (default: false) */
+  createBackups: boolean;
+
+  /** Max backup files to retain (default: 5) */
+  maxBackups: number;
+}
+```
+
+### Enforcing Encryption
+
+For production apps handling sensitive data:
+
+```typescript
+const adapter = createTauriFileSystemAdapter('data.json', {
+  encrypt,
+  decrypt,
+  security: {
+    enforceEncryption: true,        // Require encryption
+    allowPlaintextFallback: false,  // Never fall back
+    validateDecryptedData: true,    // Always validate
+  },
+});
+```
+
+### Custom Data Validation
+
+Add a type guard to catch corrupted or tampered data early:
+
+```typescript
+interface UserData {
+  id: string;
+  email: string;
+  role: 'admin' | 'user';
+}
+
+function isUserDataArray(data: unknown): data is UserData[] {
+  return Array.isArray(data) && data.every(item =>
+    typeof item === 'object' &&
+    item !== null &&
+    typeof (item as any).id === 'string' &&
+    typeof (item as any).email === 'string' &&
+    ((item as any).role === 'admin' || (item as any).role === 'user')
+  );
+}
+
+const adapter = createTauriFileSystemAdapter<UserData>('users.json', {
+  encrypt,
+  decrypt,
   security: {
     validateDecryptedData: true,
-    dataValidator: (data: unknown): data is User[] => {
-      if (!Array.isArray(data)) return false;
-      return data.every(item => 
-        typeof item === 'object' &&
-        item !== null &&
-        typeof item.id === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.email === 'string' &&
-        item.email.includes('@')
-      );
-    }
-  }
+    dataValidator: isUserDataArray,
+  },
 });
 ```
 
-### Backup Security
+---
+
+## Filename Security
+
+All filenames are validated to prevent path traversal:
 
 ```typescript
-const adapter = createTauriFileSystemAdapter('data', {
+// ✅ Safe
+createTauriFileSystemAdapter('users.json');
+createTauriFileSystemAdapter('app-data.json');
+
+// ❌ Rejected — throws Error
+createTauriFileSystemAdapter('../../../etc/passwd');
+createTauriFileSystemAdapter('data\\..\\config.json');
+createTauriFileSystemAdapter('file\0hidden.txt');
+```
+
+**Rules:**
+- Rejects `..`, `/`, `\`, null bytes (`\0`), newlines (`\n`, `\r`)
+- Maximum filename length: 255 characters
+- Must be a non-empty string
+
+---
+
+## Backup Strategy
+
+Backups are **disabled by default** (designed for sync scenarios where the source of truth is external). Enable them for local-first apps:
+
+```typescript
+const adapter = createTauriFileSystemAdapter('data.json', {
   security: {
     createBackups: true,
-    maxBackups: 3 // Keep only 3 encrypted backups
+    maxBackups: 10, // Keep last 10 backups
   },
-  encrypt: async (data) => {
-    // Your encryption logic here
-    return encryptedData;
-  }
 });
 ```
 
-## Key Management Best Practices
+Backups are created atomically before each save and stored alongside the data file with the pattern `{filename}.backup.{timestamp}.{uuid}`. Old backups are cleaned up automatically.
 
-### 1. Environment Variables
+---
 
-```typescript
-// In your Tauri app
-const secretKey = process.env.ENCRYPTION_KEY || 'fallback-key';
+## Threat Model
 
-const adapter = createTauriFileSystemAdapter('data', {
-  encrypt: async (data) => {
-    const hasher = new Bun.CryptoHasher('sha256', secretKey);
-    hasher.update(JSON.stringify(data));
-    return hasher.digest('hex');
-  }
-});
-```
+| Threat | Protection |
+|---|---|
+| Path traversal | Filename validation rejects `..`, `/`, `\` |
+| Data tampering | AES-256-GCM auth tag detection |
+| Data corruption | Atomic writes, optional backups |
+| Unauthorized read (at rest) | AES-256-GCM encryption |
+| Race conditions | TOCTOU-safe reads, temp-file + rename pattern |
+| Plaintext leakage | `enforceEncryption` option, `allowPlaintextFallback: false` |
+| Replay attacks | Not applicable (local filesystem adapter) |
+| Side-channel attacks | Not in scope (Web Crypto API, Tauri sandbox) |
 
-### 2. Key Derivation
+---
 
-```typescript
-class KeyManager {
-  private static async deriveKey(password: string, salt: Uint8Array): Promise<string> {
-    return await Bun.password.hash(password, {
-      algorithm: 'argon2id',
-      memoryCost: 65536,
-      timeCost: 3
-    });
-  }
-  
-  static async createAdapter(filename: string, password: string) {
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const key = await this.deriveKey(password, salt);
-    
-    return createTauriFileSystemAdapter(filename, {
-      encrypt: async (data) => {
-        const hasher = new Bun.CryptoHasher('sha256', key);
-        hasher.update(JSON.stringify(data));
-        return JSON.stringify({
-          data: hasher.digest('hex'),
-          salt: Array.from(salt)
-        });
-      },
-      decrypt: async (encrypted) => {
-        const payload = JSON.parse(encrypted);
-        const salt = new Uint8Array(payload.salt);
-        const key = await this.deriveKey(password, salt);
-        
-        // Verify and decrypt logic here
-        return JSON.parse(payload.data);
-      }
-    });
-  }
-}
-```
+## Reporting Vulnerabilities
 
-### 3. Key Rotation
+Found a security issue? Please do **not** open a public GitHub issue. Email: [araopeterj@gmail.com](mailto:araopeterj@gmail.com) with subject line `[SECURITY] SignalDB Adapter Vulnerability Report`.
 
-```typescript
-class RotatingKeyManager {
-  private keys: Map<string, string> = new Map();
-  private currentKeyId: string;
-  
-  constructor() {
-    this.currentKeyId = this.generateKeyId();
-    this.keys.set(this.currentKeyId, this.generateKey());
-  }
-  
-  private generateKeyId(): string {
-    return `key-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  }
-  
-  private generateKey(): string {
-    return crypto.getRandomValues(new Uint8Array(32)).toString();
-  }
-  
-  async rotateKey(): Promise<void> {
-    const newKeyId = this.generateKeyId();
-    const newKey = this.generateKey();
-    
-    this.keys.set(newKeyId, newKey);
-    this.currentKeyId = newKeyId;
-    
-    // Clean up old keys (keep last 2 for decryption)
-    const keyIds = Array.from(this.keys.keys());
-    if (keyIds.length > 2) {
-      const oldestKey = keyIds[0];
-      this.keys.delete(oldestKey);
-    }
-  }
-  
-  async encrypt(data: any[]): Promise<string> {
-    const key = this.keys.get(this.currentKeyId)!;
-    const hasher = new Bun.CryptoHasher('sha256', key);
-    hasher.update(JSON.stringify(data));
-    
-    return JSON.stringify({
-      keyId: this.currentKeyId,
-      data: hasher.digest('hex'),
-      timestamp: Date.now()
-    });
-  }
-  
-  async decrypt(encrypted: string): Promise<any[]> {
-    const payload = JSON.parse(encrypted);
-    const key = this.keys.get(payload.keyId);
-    
-    if (!key) {
-      throw new Error('Encryption key not found - data may be too old');
-    }
-    
-    // Decryption logic here
-    return JSON.parse(payload.data);
-  }
-}
-```
-
-## Security Auditing
-
-### Enable Security Logging
-
-```typescript
-class AuditLogger {
-  private static log(event: string, details: any): void {
-    const logEntry = {
-      timestamp: new Date().toISOString(),
-      event,
-      details,
-      stack: new Error().stack
-    };
-    
-    console.log('[SECURITY AUDIT]', JSON.stringify(logEntry));
-  }
-  
-  static logEncryption(filename: string, dataSize: number): void {
-    this.log('ENCRYPTION', { filename, dataSize });
-  }
-  
-  static logDecryption(filename: string, success: boolean): void {
-    this.log('DECRYPTION', { filename, success });
-  }
-  
-  static logSecurityViolation(filename: string, violation: string): void {
-    this.log('SECURITY_VIOLATION', { filename, violation });
-  }
-}
-
-const adapter = createTauriFileSystemAdapter('audited', {
-  encrypt: async (data) => {
-    AuditLogger.logEncryption('audited.json', data.length);
-    // Your encryption logic
-    return encryptedData;
-  },
-  decrypt: async (encrypted) => {
-    try {
-      const data = await decryptData(encrypted);
-      AuditLogger.logDecryption('audited.json', true);
-      return data;
-    } catch (error) {
-      AuditLogger.logDecryption('audited.json', false);
-      AuditLogger.logSecurityViolation('audited.json', error.message);
-      throw error;
-    }
-  }
-});
-```
-
-## Production Security Checklist
-
-### ✅ Essential Security Measures
-
-1. **Use Strong Encryption**
-   - ✅ Use Bun's CryptoHasher with SHA-256 or better
-   - ✅ Implement HMAC for data integrity
-   - ✅ Use Argon2 for password-based encryption
-
-2. **Key Management**
-   - ✅ Store keys securely (environment variables, key management systems)
-   - ✅ Implement key rotation
-   - ✅ Use different keys for different environments
-
-3. **Data Validation**
-   - ✅ Enable `validateDecryptedData`
-   - ✅ Implement custom data validators
-   - ✅ Handle decryption failures gracefully
-
-4. **Security Configuration**
-   - ✅ Set `enforceEncryption: true` for sensitive data
-   - ✅ Disable plaintext fallback in production
-   - ✅ Enable audit logging
-
-### ⚠️ Common Security Pitfalls
-
-1. **Weak Encryption**
-   - ❌ Using Base64 encoding (not encryption)
-   - ❌ Using weak hash algorithms (MD5, SHA-1)
-   - ❌ Hardcoding keys in source code
-
-2. **Poor Key Management**
-   - ❌ Using the same key for all environments
-   - ❌ Not rotating keys regularly
-   - ❌ Storing keys in version control
-
-3. **Insufficient Validation**
-   - ❌ Not validating decrypted data
-   - ❌ Allowing plaintext fallback in production
-   - ❌ Not handling decryption errors
-
-## Security Testing
-
-### Test Encryption/Decryption
-
-```typescript
-import { expect, test } from 'bun:test';
-
-test('encryption roundtrip', async () => {
-  const testData = [
-    { id: '1', name: 'Test User', email: 'test@example.com' }
-  ];
-  
-  const secretKey = 'test-key';
-  
-  // Encrypt
-  const hasher = new Bun.CryptoHasher('sha256', secretKey);
-  hasher.update(JSON.stringify(testData));
-  const encrypted = hasher.digest('hex');
-  
-  // Decrypt and verify
-  const hasher2 = new Bun.CryptoHasher('sha256', secretKey);
-  hasher2.update(JSON.stringify(testData));
-  const decrypted = hasher2.digest('hex');
-  
-  expect(encrypted).toBe(decrypted);
-});
-
-test('tamper detection', async () => {
-  const testData = [{ id: '1', name: 'Test' }];
-  const secretKey = 'test-key';
-  
-  // Create valid signature
-  const hasher = new Bun.CryptoHasher('sha256', secretKey);
-  hasher.update(JSON.stringify(testData));
-  const validSignature = hasher.digest('hex');
-  
-  // Test with tampered data
-  const tamperedData = [{ id: '1', name: 'Tampered' }];
-  const hasher2 = new Bun.CryptoHasher('sha256', secretKey);
-  hasher2.update(JSON.stringify(tamperedData));
-  const tamperedSignature = hasher2.digest('hex');
-  
-  expect(validSignature).not.toBe(tamperedSignature);
-});
-```
-
-## Compliance Considerations
-
-### GDPR Compliance
-
-```typescript
-class GDPRCompliantAdapter {
-  private adapter: ReturnType<typeof createTauriFileSystemAdapter>;
-  
-  constructor(filename: string) {
-    this.adapter = createTauriFileSystemAdapter(filename, {
-      encrypt: async (data) => {
-        // Add GDPR metadata
-        const gdprData = {
-          data,
-          gdpr: {
-            encrypted: true,
-            algorithm: 'AES-256-GCM',
-            timestamp: new Date().toISOString(),
-            version: '1.0'
-          }
-        };
-        
-        return this.encryptWithGDPR(gdprData);
-      },
-      security: {
-        enforceEncryption: true,
-        createBackups: true,
-        maxBackups: 1 // Minimal backups for compliance
-      }
-    });
-  }
-  
-  private async encryptWithGDPR(data: any): Promise<string> {
-    // Your GDPR-compliant encryption logic
-    return JSON.stringify(data);
-  }
-  
-  async rightToBeForgotten(userId: string): Promise<void> {
-    // Implementation for data deletion
-    console.log(`Deleting all data for user ${userId}`);
-  }
-}
-```
-
-This comprehensive security guide provides production-ready encryption patterns using Bun's cryptographic functions while maintaining security best practices for your SignalDB Tauri applications.
+See the full [Security Policy](https://github.com/pitzzahh/signaldb-adapter-tauri/blob/main/SECURITY.md) for response timelines and severity classifications.
