@@ -1,128 +1,69 @@
-# SignalDB Tauri Adapter Wiki
+# Home
 
-Welcome to the documentation for `@pitzzahh/signaldb-adapter-tauri` - a persistence adapter for SignalDB in Tauri applications.
+Filesystem persistence for SignalDB in Tauri v2 apps, with optional AES-256-GCM encryption.
 
-## Getting Started
+## Install
 
-New to the SignalDB Tauri Adapter? Start here:
+```bash
+npm install @pitzzahh/signaldb-adapter-tauri
+```
 
-1. [**Installation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) - Install the adapter in your project
-2. [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick%E2%80%90Start) - Get up and running quickly
-3. [**Usage Examples**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Usage%E2%80%90Examples) - Real-world examples and patterns
+This package has zero runtime dependencies and ships as a browser build, about 8.5KB minified. You also need the peers listed under Prerequisites.
 
-## What is SignalDB Tauri Adapter?
-
-The SignalDB Tauri Adapter lets your Tauri applications save SignalDB data to local files. It's simple to use and works on Windows, macOS, and Linux.
-
-### Key Features
-- Easy integration with SignalDB
-- Cross-platform file storage
-- Optional data encryption
-- TypeScript support
-- Data validation and integrity checks
-
-### ⚡ Performance Optimized
-- Incremental updates for large datasets
-- Atomic write operations
-- Backup and recovery mechanisms
-- Minimal memory footprint
-
-### 🛠️ Developer Friendly
-- Zero configuration required
-- Comprehensive TypeScript support
-- Detailed error messages
-- Extensive documentation and examples
-
-## 🚀 Quick Example
+## Minimal example
 
 ```typescript
 import { Collection } from '@signaldb/core';
 import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
 
-// Define your data type
-interface User {
-  id: string;
-  name: string;
-  email: string;
-}
-
-// Create the adapter
-const adapter = createTauriFileSystemAdapter<User>('users.json');
-
-// Create a collection with persistence
-const users = new Collection<User>({
-  persistence: adapter
+const users = new Collection({
+  name: 'users',
+  persistence: createTauriFileSystemAdapter('users.json')
 });
 
-// Your data is now automatically persisted!
-users.insert({ id: '1', name: 'John Doe', email: 'john@example.com' });
+users.insert({ name: 'John Doe', email: 'john@example.com' });
 ```
 
-## 📚 Documentation
+Collection methods stay sync. `insert` returns the stored doc directly, `find` returns a cursor, so call `.fetch()` to get the array. The snippet above stores plaintext, which is fine for throwaway local state and not for secrets.
 
-### Core Guides
-- 📝 [**Usage Examples**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Usage%E2%80%90Examples) - Real-world examples and patterns
-- 🔐 [**Security Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Security%E2%80%90Guide) - Encryption best practices and examples
-- 📁 [**Storage Configuration**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Storage%E2%80%90Configuration) - Custom directories and file management
-- ⚡ [**Performance Tips**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Performance%E2%80%90Tips) - Optimization strategies
+## Behavior notes
 
-### Setup & Configuration
-- 🏗️ [**Installation**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) - Step-by-step installation instructions
-- 🚀 [**Quick Start**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Quick%E2%80%90Start) - Get up and running quickly
+```typescript
+// load() always resolves to this shape
+// { items: [] } when the file is missing
+```
 
-### Advanced Topics
-- 🔄 [**Migration Guide**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Migration%E2%80%90Guide) - Upgrading from other adapters
+Writes go to a temp file then rename over the original, so a crash mid write keeps the prior version. Concurrent saves run through a queue in order.
 
-### Troubleshooting & Support
-- 🔧 [**Troubleshooting**](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Troubleshooting) - Common issues and solutions
+Missing files load as `{ items: [] }`. Corrupt plaintext JSON also loads as `{ items: [] }`, with a loud `[DATA]` console warning. Encrypted read failures throw, unless you set `allowPlaintextFallback: true`, which carries downgrade risk.
 
-## 📋 Prerequisites
+`save()` throws `Refusing to save` when it cannot read current state, instead of overwriting with partial data. Backups are off by default. Change callbacks receive `structuredClone` copies, so `Date` and `Map` survive intact.
 
-Before getting started, ensure you have:
+Filenames are flat only, max 255 chars. No paths, no `..`, no `/` or `\`, no null, newlines, or control chars, no `<>:"|?*`, no trailing dots or spaces, no bare `.`, no Windows reserved names like `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`. Dotfiles such as `.todos.json` are allowed.
 
-- **Tauri v2.x** installed and configured
-- **SignalDB Core v1.x** in your project
-- **Node.js 16+** or **Bun** as your runtime
-- Basic knowledge of TypeScript/JavaScript
+## Prerequisites
 
-## 🎯 Use Cases
+| Requirement | Version |
+|---|---|
+| Node | >=18 |
+| Tauri | v2 |
+| SignalDB core | 1.x |
+| `@tauri-apps/api` | 2.x |
+| `@tauri-apps/plugin-fs` | 2.x |
 
-The SignalDB Tauri Adapter is perfect for:
+Tauri v2 fs permissions belong in `src-tauri/capabilities/default.json` with a tight `$APPLOCALDATA/*` scope. See Installation for the exact block.
 
-- **Desktop Applications** - Local data storage for Tauri apps
-- **Offline-First Apps** - Applications that work without internet
-- **Configuration Management** - Storing app settings and preferences
-- **User Data Persistence** - Saving user-generated content
-- **Cache Management** - Local caching for improved performance
+## Guides
 
-## 🔗 Related Links
+- [Installation](Installation): peers, capability block, verify import.
+- [Quick-Start](Quick-Start): single Todo flow, sync API, one encryption sample.
+- [Usage-Examples](Usage-Examples): patterns for common collection shapes.
+- [Security-Guide](Security-Guide): encryption, key storage, fallback risks.
+- [Storage-Configuration](Storage-Configuration): `base_dir` and file locations.
+- [Performance-Tips](Performance-Tips): queues, atomic writes, backup tradeoffs.
+- [Troubleshooting](Troubleshooting): permission errors, corrupt files, decrypt failures.
+- [Migration-Guide](Migration-Guide): moving from plaintext to encrypted stores.
 
-### SignalDB Resources
-- [SignalDB Official Documentation](https://signaldb.js.org/)
-- [SignalDB GitHub Repository](https://github.com/signaldb/signaldb)
-- [SignalDB Core API Reference](https://signaldb.js.org/api/)
+## License
 
-### Tauri Resources
-- [Tauri Official Documentation](https://tauri.app/)
-- [Tauri v2 Migration Guide](https://v2.tauri.app/migrate/)
-- [Tauri File System Plugin](https://tauri.app/plugin/file-system/)
-
-### Development Tools
-- [Bun Documentation](https://bun.sh/docs)
-- [TypeScript Handbook](https://www.typescriptlang.org/docs/)
-- [Node.js Documentation](https://nodejs.org/docs/)
-
-## 🤝 Community & Support
-
-- 🐛 **Issues**: [GitHub Issues](https://github.com/pitzzahh/signaldb-adapter-tauri/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/pitzzahh/signaldb-adapter-tauri/discussions)
-- ⭐ **Star the repo** if this adapter helps your project!
-- 🔄 **Pull Requests**: [Contributing Guide](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Contributing)
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](https://github.com/pitzzahh/signaldb-adapter-tauri/blob/main/LICENSE) file for details.
-
----
-
-**Ready to get started?** Head over to the [Installation Guide](https://github.com/pitzzahh/signaldb-adapter-tauri/wiki/Installation) to set up the adapter in your project!
+MIT. See LICENSE in the repo root.

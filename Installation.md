@@ -1,176 +1,80 @@
-# Installation Guide
+# Installation
 
-This guide will walk you through installing and setting up the SignalDB Tauri Adapter in your project.
+Install the adapter, add peers, allow fs access, then check the import.
 
-## 📋 Prerequisites
-
-Before installing the adapter, ensure your project meets these requirements:
-
-### Required Dependencies
-- **Tauri v2.x** - The adapter is built for Tauri v2
-- **SignalDB Core v1.x** - For reactive data collections
-- **Node.js 16+** or **Bun** - JavaScript runtime
-
-<!-- REVIEW NEEDED: Are these specific Tauri plugins actually required? -->
-<!-- 
-### Tauri Plugins
-The adapter requires the following Tauri plugins:
-- `@tauri-apps/plugin-fs` - For filesystem operations
-- `@tauri-apps/api` - For Tauri API access
--->
-
-## 🚀 Quick Installation
-
-### Step 1: Install the Adapter
-
-Choose your preferred package manager:
+## Install the package
 
 ```bash
-# Using npm
 npm install @pitzzahh/signaldb-adapter-tauri
+```
 
-# Using yarn
-yarn add @pitzzahh/signaldb-adapter-tauri
-
-# Using pnpm
-pnpm add @pitzzahh/signaldb-adapter-tauri
-
-# Using bun
+```bash
 bun add @pitzzahh/signaldb-adapter-tauri
 ```
 
-### Step 2: Install Peer Dependencies
+Use npm or bun. The package itself has zero runtime dependencies and ships as a browser build, about 8.5KB minified.
 
-If you haven't already installed the required peer dependencies:
+## Install peers
 
 ```bash
-# Core SignalDB
-npm install @signaldb/core
-
-# Tauri dependencies
-npm install @tauri-apps/api @tauri-apps/plugin-fs
+npm install @signaldb/core @tauri-apps/api @tauri-apps/plugin-fs
 ```
 
-<!-- REVIEW NEEDED: This section contains very specific Tauri configuration that may not apply to all projects -->
-<!--
-### Step 3: Configure Tauri
+Versions that work with v2.4.0:
 
-Add the filesystem plugin to your Tauri configuration in `src-tauri/tauri.conf.json`:
+| Package | Range |
+|---|---|
+| `@signaldb/core` | `1.x` |
+| `@tauri-apps/api` | `2.x` |
+| `@tauri-apps/plugin-fs` | `2.x` |
+| Node | `>=18` |
+| Tauri | `v2` |
+
+Install peers once per app. Skip this step only if your `package.json` already lists them.
+
+## Grant filesystem access
 
 ```json
 {
-  "plugins": {
-    "fs": {
-      "all": true,
-      "scope": ["$APPLOCALDATA/*"]
+  "identifier": "main-capability",
+  "windows": ["main"],
+  "permissions": [
+    "fs:allow-exists",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    "fs:allow-remove",
+    "fs:allow-rename",
+    "fs:allow-read-dir",
+    {
+      "identifier": "fs:scope",
+      "allow": ["$APPLOCALDATA/*"]
     }
-  }
+  ]
 }
 ```
 
-Or in your `src-tauri/Cargo.toml`:
+Put that block in `src-tauri/capabilities/default.json`. Tauri v2 denies fs access by default, so reads and writes fail without it. Keep the scope tight to `$APPLOCALDATA/*` so the adapter only touches its own directory.
 
-```toml
-[dependencies]
-tauri-plugin-fs = "2.0"
+## Verify import
+
+```typescript
+import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { Collection } from '@signaldb/core';
+
+const adapter = createTauriFileSystemAdapter('verify.json');
+const col = new Collection({ name: 'verify', persistence: adapter });
+col.insert({ id: '1' });
 ```
 
-And in your `src-tauri/src/main.rs`:
+That snippet uses a flat filename and sync `insert`. If TypeScript resolves both imports and `insert` returns a doc without `await`, the install is good.
 
-```rust
-fn main() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_fs::init())
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
-}
-```
--->
-
-## 🔧 Basic Setup
-
-### For Existing Projects
-
-If you're adding the adapter to an existing Tauri project:
-
-1. **Install the adapter and dependencies**:
-   ```bash
-   npm install @pitzzahh/signaldb-adapter-tauri @signaldb/core
-   ```
-
-2. **Import and use** in your frontend code:
-   ```typescript
-   import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
-   ```
-
-<!-- REVIEW NEEDED: This section is very prescriptive about project creation -->
-<!--
-### For New Projects
-
-If you're starting a new Tauri project:
+## Still stuck
 
 ```bash
-# Create new Tauri project
-npm create tauri-app@latest my-app
-cd my-app
-
-# Install SignalDB and the adapter
-npm install @signaldb/core @pitzzahh/signaldb-adapter-tauri
-
-# Install Tauri dependencies
-npm install @tauri-apps/api @tauri-apps/plugin-fs
-```
--->
-
-## 🚨 Common Issues
-
-### Module Not Found Errors
-
-If you encounter module resolution errors:
-
-1. **Clear your node_modules**:
-   ```bash
-   rm -rf node_modules package-lock.json
-   npm install
-   ```
-
-2. **Check TypeScript configuration** for proper module resolution
-
-3. **Verify Tauri version compatibility** - ensure you're using Tauri v2.x
-
-### Permission Errors
-
-If you get filesystem permission errors:
-
-1. **Check your Tauri project's configuration** for filesystem permissions/capability
-2. **Verify the filesystem plugin** is properly configured in your Tauri setup
-3. **Ensure base directory** is accessible with permissions/capabilities
-
-### Peer Dependency Warnings
-
-If you see peer dependency warnings:
-
-```bash
-# Install all peer dependencies explicitly
-npm install @signaldb/core@^1.0.0 @tauri-apps/api@^2.0.0 @tauri-apps/plugin-fs@^2.4.0
+rm -rf node_modules package-lock.json
+npm install
 ```
 
-## 🎉 Next Steps
+Clearing and reinstalling fixes most peer range mismatches. If fs calls still fail with permission errors, check the capability file path and scope first.
 
-Once installed successfully:
-
-1. 📖 **Read the [Quick Start Guide](Quick-Start.md)** to create your first collection
-2. 🔧 **Explore [Configuration Options](Configuration.md)** to customize behavior
-3. 🔐 **Learn about [Security & Encryption](Security.md)** for sensitive data
-4. 📚 **Check out [Examples](Examples.md)** for real-world usage patterns
-
-## 🆘 Need Help?
-
-If you encounter any issues during installation:
-
-- 🐛 **Report bugs**: [GitHub Issues](https://github.com/pitzzahh/signaldb-adapter-tauri/issues)
-- 💬 **Ask questions**: [GitHub Discussions](https://github.com/pitzzahh/signaldb-adapter-tauri/discussions)
-
----
-
-**Ready to start using the adapter?** Continue to the [Quick Start Guide](Quick-Start.md)!
+See [Troubleshooting](Troubleshooting) for permission errors, version mismatches, and corrupt file handling. For first use, continue with [Quick-Start](Quick-Start).
