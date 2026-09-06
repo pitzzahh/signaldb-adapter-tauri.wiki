@@ -18,7 +18,7 @@ Define an interface, attach the adapter, then use the collection directly. Colle
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
 interface Note {
   id: string;
@@ -29,7 +29,7 @@ interface Note {
 
 const notes = new Collection<Note>({
   name: 'notes',
-  persistence: createTauriFileSystemAdapter('notes.json')
+  persistence: adapter('notes.json')
 });
 
 notes.insert({
@@ -58,7 +58,7 @@ Give each collection its own flat file. Vary `base_dir` by data kind. Keep user 
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
 interface Entry {
@@ -78,21 +78,21 @@ interface Preview {
 
 const entries = new Collection<Entry>({
   name: 'entries',
-  persistence: createTauriFileSystemAdapter('entries.json', {
+  persistence: adapter('entries.json', {
     base_dir: BaseDirectory.AppLocalData
   })
 });
 
 const uiSettings = new Collection<UiSettings>({
   name: 'ui-settings',
-  persistence: createTauriFileSystemAdapter('ui-settings.json', {
+  persistence: adapter('ui-settings.json', {
     base_dir: BaseDirectory.AppConfig
   })
 });
 
 const previews = new Collection<Preview>({
   name: 'previews',
-  persistence: createTauriFileSystemAdapter('preview-cache.json', {
+  persistence: adapter('preview-cache.json', {
     base_dir: BaseDirectory.AppCache
   })
 });
@@ -113,10 +113,8 @@ Small stores work the same way, with `encrypt` and `decrypt` added. `enforceEncr
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import {
-  createEncryption,
-  createTauriFileSystemAdapter
-} from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 // In production read this from a dialog or the OS keychain.
 // It is a placeholder here, never commit a real passphrase.
@@ -130,7 +128,7 @@ interface Setting {
 
 const settings = new Collection<Setting>({
   name: 'settings',
-  persistence: createTauriFileSystemAdapter('settings.json', {
+  persistence: adapter('settings.json', {
     encrypt,
     decrypt,
     security: { enforceEncryption: true }

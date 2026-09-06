@@ -10,7 +10,7 @@ The steps match for both browser adapters. Read old rows with `.fetch()`, insert
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import createLocalStorageAdapter from '@signaldb/localstorage';
 
 interface User {
@@ -26,7 +26,7 @@ const oldUsers = new Collection<User>({
 
 const users = new Collection<User>({
   name: 'users',
-  persistence: createTauriFileSystemAdapter<User>('users.json')
+  persistence: adapter<User>('users.json')
 });
 
 const oldData = oldUsers.find({}).fetch();
@@ -41,7 +41,7 @@ The IndexedDB variant differs only in setup and cleanup.
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import createIndexedDBAdapter from '@signaldb/indexeddb';
 
 interface Doc {
@@ -56,7 +56,7 @@ const oldDocs = new Collection<Doc>({
 
 const docs = new Collection<Doc>({
   name: 'docs',
-  persistence: createTauriFileSystemAdapter<Doc>('docs.json')
+  persistence: adapter<Doc>('docs.json')
 });
 
 const docsData = oldDocs.find({}).fetch();
@@ -80,10 +80,8 @@ Create a new file with `createEncryption` plus `enforceEncryption`. Copy rows wi
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import {
-  createEncryption,
-  createTauriFileSystemAdapter
-} from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 interface User {
   id: string;
@@ -93,14 +91,14 @@ interface User {
 
 const plain = new Collection<User>({
   name: 'plain-users',
-  persistence: createTauriFileSystemAdapter<User>('users.json')
+  persistence: adapter<User>('users.json')
 });
 
 const { encrypt, decrypt } = createEncryption('user-supplied-passphrase-min-12-chars');
 
 const secure = new Collection<User>({
   name: 'secure-users',
-  persistence: createTauriFileSystemAdapter<User>('secure-users.json', {
+  persistence: adapter<User>('secure-users.json', {
     encrypt: (data: User[]) => encrypt(data),
     decrypt: (raw: string) => decrypt(raw) as Promise<User[]>,
     security: { enforceEncryption: true }
@@ -123,7 +121,7 @@ const rotated = createEncryption(
 
 const rotatedCollection = new Collection<User>({
   name: 'secure-users',
-  persistence: createTauriFileSystemAdapter<User>('secure-users.json', {
+  persistence: adapter<User>('secure-users.json', {
     encrypt: (data: User[]) => rotated.encrypt(data),
     decrypt: (raw: string) => rotated.decrypt(raw) as Promise<User[]>,
     security: { enforceEncryption: true }

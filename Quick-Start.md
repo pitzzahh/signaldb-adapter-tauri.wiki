@@ -6,7 +6,7 @@ Persist a Todo collection to a flat file, with sync reads and writes.
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
 interface Todo {
   id: string;
@@ -21,11 +21,11 @@ interface Todo {
 ## Create the adapter and collection
 
 ```typescript
-const adapter = createTauriFileSystemAdapter<Todo>('todos.json');
+const todosAdapter = adapter<Todo>('todos.json');
 
 const todos = new Collection<Todo>({
   name: 'todos',
-  persistence: adapter
+  persistence: todosAdapter
 });
 ```
 
@@ -54,11 +54,11 @@ All collection methods are sync. `insert` returns the doc, `find` returns a curs
 ## Add encryption
 
 ```typescript
-import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 const { encrypt, decrypt } = createEncryption('correct horse battery staple');
 
-const secureAdapter = createTauriFileSystemAdapter<Todo>('secure-todos.json', {
+const secureAdapter = adapter<Todo>('secure-todos.json', {
   encrypt,
   decrypt,
   security: { enforceEncryption: true }
@@ -74,7 +74,7 @@ Use a passphrase of 12 chars or more, empty passphrases throw. OWASP recommends 
 ```typescript
 // Flat names only, max 255 chars.
 // Dotfiles are allowed, folders are not.
-const ok = createTauriFileSystemAdapter<Todo>('todos.json');
+const ok = adapter<Todo>('todos.json');
 ```
 
 Filenames reject `..`, `/`, `\`, null, newlines, control chars, `<>:"|?*`, trailing dots or spaces, bare `.`, and Windows reserved names. Max length is 255. Dotfiles are allowed.

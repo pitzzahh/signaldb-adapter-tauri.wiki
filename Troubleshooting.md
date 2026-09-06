@@ -47,7 +47,7 @@ A missing file is normal. The adapter starts with `{ items: [] }` and creates th
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
 interface User {
@@ -57,7 +57,7 @@ interface User {
 
 const users = new Collection<User>({
   name: 'users',
-  persistence: createTauriFileSystemAdapter<User>('users.json', {
+  persistence: adapter<User>('users.json', {
     base_dir: BaseDirectory.AppLocalData
   })
 });
@@ -89,10 +89,8 @@ Encrypted files behave differently. They throw instead of returning empty, so a 
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import {
-  createEncryption,
-  createTauriFileSystemAdapter
-} from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 interface User {
   id: string;
@@ -106,7 +104,7 @@ const { encrypt, decrypt } = createEncryption(
 
 const secureUsers = new Collection<User>({
   name: 'secure-users',
-  persistence: createTauriFileSystemAdapter<User>('secure-users.json', {
+  persistence: adapter<User>('secure-users.json', {
     encrypt: (data: User[]) => encrypt(data),
     decrypt: (raw: string) => decrypt(raw) as Promise<User[]>,
     security: { enforceEncryption: true }
@@ -130,10 +128,8 @@ The default `dataValidator` is `Array.isArray`. A custom decrypt that returns an
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import {
-  createEncryption,
-  createTauriFileSystemAdapter
-} from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 interface User {
   id: string;
@@ -144,7 +140,7 @@ const { encrypt, decrypt } = createEncryption('long-enough-passphrase-42');
 
 const validated = new Collection<User>({
   name: 'validated',
-  persistence: createTauriFileSystemAdapter<User>('validated.json', {
+  persistence: adapter<User>('validated.json', {
     encrypt: (data: User[]) => encrypt(data),
     decrypt: (raw: string) => decrypt(raw) as Promise<User[]>,
     security: { validateDecryptedData: true }
@@ -185,8 +181,8 @@ Names are flat. No subdirs, no drives, no escapes. Dotfiles are allowed. Max len
 Reserved names include `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, and `LPT1` to `LPT9`, in any case and before any extension. Rejected chars include `/`, `\`, null, newlines, control chars, `<`, `>`, `:`, `"`, `|`, `?`, `*`, plus trailing dots and spaces.
 
 ```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
-const ok = createTauriFileSystemAdapter('users.json');
-const alsoOk = createTauriFileSystemAdapter('.vault.json');
+const ok = adapter('users.json');
+const alsoOk = adapter('.vault.json');
 ```

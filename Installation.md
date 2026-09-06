@@ -58,11 +58,11 @@ Put that block in `src-tauri/capabilities/default.json`. Tauri v2 denies fs acce
 ## Verify import
 
 ```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { Collection } from '@signaldb/core';
 
-const adapter = createTauriFileSystemAdapter('verify.json');
-const col = new Collection({ name: 'verify', persistence: adapter });
+const myAdapter = adapter('verify.json');
+const col = new Collection({ name: 'verify', persistence: myAdapter });
 col.insert({ id: '1' });
 ```
 

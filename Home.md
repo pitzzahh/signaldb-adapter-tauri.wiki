@@ -14,11 +14,11 @@ This package has zero runtime dependencies and ships as a browser build, about 8
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
 const users = new Collection({
   name: 'users',
-  persistence: createTauriFileSystemAdapter('users.json')
+  persistence: adapter('users.json')
 });
 
 users.insert({ name: 'John Doe', email: 'john@example.com' });

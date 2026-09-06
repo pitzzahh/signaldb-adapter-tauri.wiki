@@ -22,7 +22,7 @@ Use one `insertMany` call for imports and seeds. It produces one save instead of
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
 interface Todo {
   id: string;
@@ -32,7 +32,7 @@ interface Todo {
 
 const todos = new Collection<Todo>({
   name: 'todos',
-  persistence: createTauriFileSystemAdapter<Todo>('todos.json')
+  persistence: adapter<Todo>('todos.json')
 });
 
 const batch: Todo[] = Array.from({ length: 500 }, (_, i) => ({
@@ -72,7 +72,7 @@ Backups stay off by default. Each backup adds a read plus a write per save, plus
 | `createBackups: true` | extra read plus write per save, files named `{file}.backup.{ts}.{uuid}` |
 
 ```typescript
-const hotAdapter = createTauriFileSystemAdapter<Todo>('todos.json', {
+const hotAdapter = adapter<Todo>('todos.json', {
   security: {
     createBackups: false,
     maxBackups: 5
@@ -91,7 +91,7 @@ import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
 const cache = new Collection<Todo>({
   name: 'scratch',
-  persistence: createTauriFileSystemAdapter<Todo>('scratch.json', {
+  persistence: adapter<Todo>('scratch.json', {
     base_dir: BaseDirectory.AppCache
   })
 });
@@ -110,16 +110,14 @@ Large encrypted payloads use chunked base64 internally. No setting is needed. Ex
 Keep `validateDecryptedData: true`. The default check is `Array.isArray`. Turning it off saves microseconds and risks loading bad data into memory.
 
 ```typescript
-import {
-  createEncryption,
-  createTauriFileSystemAdapter
-} from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 const { encrypt, decrypt } = createEncryption('correct-horse-battery-staple-29');
 
 const secureTodos = new Collection<Todo>({
   name: 'secure-todos',
-  persistence: createTauriFileSystemAdapter<Todo>('secure-todos.json', {
+  persistence: adapter<Todo>('secure-todos.json', {
     encrypt: (data: Todo[]) => encrypt(data),
     decrypt: (raw: string) => decrypt(raw) as Promise<Todo[]>,
     security: { validateDecryptedData: true }

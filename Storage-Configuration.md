@@ -9,9 +9,9 @@ See [Usage-Examples](Usage-Examples) for collection code and [Security-Guide](Se
 With no options the adapter writes to `BaseDirectory.AppLocalData` under a flat filename.
 
 ```typescript
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
-const adapter = createTauriFileSystemAdapter('data.json');
+const adapter = adapter('data.json');
 ```
 
 That resolves to the app data folder for the current platform. No directories are created outside the configured `base_dir`, and no path separators are allowed in the filename.
@@ -32,12 +32,12 @@ Pass `base_dir` with a `BaseDirectory` member. The key is snake case.
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
 const settings = new Collection({
   name: 'settings',
-  persistence: createTauriFileSystemAdapter('settings.json', {
+  persistence: adapter('settings.json', {
     base_dir: BaseDirectory.AppConfig
   })
 });
@@ -108,26 +108,26 @@ Match each collection to the directory that fits its lifetime. This pattern cove
 
 ```typescript
 import { Collection } from '@signaldb/core';
-import { createTauriFileSystemAdapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
 const entries = new Collection({
   name: 'entries',
-  persistence: createTauriFileSystemAdapter('entries.json', {
+  persistence: adapter('entries.json', {
     base_dir: BaseDirectory.AppLocalData
   })
 });
 
 const uiSettings = new Collection({
   name: 'ui-settings',
-  persistence: createTauriFileSystemAdapter('ui-settings.json', {
+  persistence: adapter('ui-settings.json', {
     base_dir: BaseDirectory.AppConfig
   })
 });
 
 const previews = new Collection({
   name: 'previews',
-  persistence: createTauriFileSystemAdapter('preview-cache.json', {
+  persistence: adapter('preview-cache.json', {
     base_dir: BaseDirectory.AppCache
   })
 });

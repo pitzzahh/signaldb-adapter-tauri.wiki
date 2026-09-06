@@ -19,16 +19,14 @@ Out of scope: OS level access to the unlocked keychain, memory inspection, and s
 One passphrase, default version 1, default 100,000 PBKDF2 iterations. Pair it with `enforceEncryption` so a missing function fails fast.
 
 ```typescript
-import {
-  createEncryption,
-  createTauriFileSystemAdapter
-} from '@pitzzahh/signaldb-adapter-tauri';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 // In production read this from a dialog or the OS keychain.
 // It is a placeholder here, never commit a real passphrase.
 const { encrypt, decrypt } = createEncryption('user-supplied-passphrase-12plus');
 
-const adapter = createTauriFileSystemAdapter('secure.json', {
+const adapter = adapter('secure.json', {
   encrypt,
   decrypt,
   security: {
@@ -45,7 +43,7 @@ Each write uses a fresh 16 byte salt and 12 byte IV, so equal inputs give unequa
 Keep old passphrases for reads, point `version` at the current one for writes. New writes use version 2, version 1 files still decrypt.
 
 ```typescript
-import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
 // Load both values from the keychain in production.
 // Placeholders are used here so the snippet runs.
