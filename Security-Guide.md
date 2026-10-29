@@ -26,7 +26,7 @@ import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 // It is a placeholder here, never commit a real passphrase.
 const { encrypt, decrypt } = createEncryption('user-supplied-passphrase-12plus');
 
-const adapter = adapter('secure.json', {
+const secure = adapter('secure.json', {
   encrypt,
   decrypt,
   security: {
@@ -82,6 +82,70 @@ Rotate on a schedule and after team changes. Keep the previous passphrase availa
 
 One passphrase per store limits blast radius. Sharing one value across unrelated collections means one leak opens every file.
 
+## Storing the passphrase with Stronghold
+
+Generate a random passphrase once, keep it in a Stronghold vault, and unlock the vault with a user-supplied password. Nothing is embedded in the bundle, so there is nothing to pull out of it by reverse engineering.
+
+**1. Register the plugin** in `src-tauri/src/lib.rs` (see the [Stronghold plugin docs](https://tauri.app/plugin/stronghold/) for the current setup):
+
+```rust
+tauri::Builder::default()
+    .plugin(tauri_plugin_stronghold::Builder::new(|password| {
+        // Derive the snapshot key, e.g. with argon2 (see plugin docs).
+        // Return the derived key bytes here.
+        key.to_vec()
+    }).build())
+```
+
+Add `"stronghold:default"` to your capability file's `permissions` alongside the fs permissions.
+
+**2. Load or generate the passphrase** on the frontend:
+
+```typescript
+import { Stronghold } from '@tauri-apps/plugin-stronghold';
+import { appDataDir } from '@tauri-apps/api/path';
+import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
+import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
+
+async function loadPassphrase(vaultPassword: string): Promise<string> {
+  const stronghold = await Stronghold.load(
+    `${await appDataDir()}/vault.hold`,
+    vaultPassword, // must come from the user (prompt), never hardcoded
+  );
+  let client;
+  try {
+    client = await stronghold.loadClient('signaldb');
+  } catch {
+    client = await stronghold.createClient('signaldb');
+  }
+  const store = client.getStore();
+
+  const existing = await store.get('signaldb-passphrase');
+  if (existing) return new TextDecoder().decode(existing);
+
+  // First run: generate 256 bits of randomness, store, persist.
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const passphrase = btoa(String.fromCharCode(...bytes));
+  await store.insert(
+    'signaldb-passphrase',
+    Array.from(new TextEncoder().encode(passphrase)),
+  );
+  await stronghold.save();
+  return passphrase;
+}
+
+// vaultPassword comes from your login/unlock UI:
+const { encrypt, decrypt } = createEncryption(await loadPassphrase(vaultPassword));
+
+const secure = adapter('secure-data.json', {
+  encrypt,
+  decrypt,
+  security: { enforceEncryption: true, allowPlaintextFallback: false },
+});
+```
+
+The vault password is the only secret the user must remember, and the database passphrase is high-entropy randomness no one needs to type. Hardcoding `vaultPassword` instead of prompting just moves the embedded-secret problem one layer down. If a vault is overkill, the simpler secure option is to prompt for the database passphrase on every launch and skip Stronghold entirely.
+
 ## Security options
 
 | Option | Default | Effect |
@@ -116,13 +180,13 @@ Leave it `false` in production. If a migration needs it, enable it for one relea
 
 ## Bring your own encrypt and decrypt functions
 
-Compatible signatures are:
+Compatible signatures are `(data: T[]) => Promise<string>` for encrypt and `(encrypted: string) => Promise<T[]>` for decrypt. Derive them from `AdapterOptions` when you need the types:
 
 ```typescript
-import type {
-  EncryptFunction,
-  DecryptFunction
-} from '@pitzzahh/signaldb-adapter-tauri';
+import type { AdapterOptions } from '@pitzzahh/signaldb-adapter-tauri';
+
+type EncryptFn<T> = NonNullable<AdapterOptions<T>['encrypt']>;
+type DecryptFn<T> = NonNullable<AdapterOptions<T>['decrypt']>;
 ```
 
 Use custom functions only when you already manage keys elsewhere. They must map an array to a string and back, and reject tampered input rather than returning a guess.
