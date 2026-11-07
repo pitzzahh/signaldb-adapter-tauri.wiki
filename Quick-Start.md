@@ -1,11 +1,11 @@
 # Quick start
 
-Persist a Todo collection to a flat file, with sync reads and writes.
+Persist a Todo collection to a flat file, with async writes and cursor reads.
 
 ## Define the shape
 
 ```typescript
-import { Collection } from '@signaldb/core';
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 
 interface Todo {
@@ -16,25 +16,25 @@ interface Todo {
 }
 ```
 
-`Todo` needs `id` because SignalDB keys docs by it. `createdAt` stays a `Date` through `structuredClone` in change callbacks.
+`Todo` needs `id` because SignalDB keys docs by it. `createdAt` is stored as an ISO string in the file, like all JSON values.
 
 ## Create the adapter and collection
 
 ```typescript
-const todosAdapter = adapter<Todo>('todos.json');
-
-const todos = new Collection<Todo>({
-  name: 'todos',
-  persistence: todosAdapter
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter<Todo>('todos.json')
 });
+
+const todos = new Collection<Todo>('todos', dataAdapter);
+await todos.ready();
 ```
 
-`todos.json` is flat, no folders, which is required. The adapter defaults to `AppLocalData` via `base_dir`. Methods keep working when destructured. Change callbacks receive copies, so mutating callback args does not corrupt the store.
+`todos.json` is flat, no folders, which is required. The adapter defaults to `AppLocalData` via `base_dir`. `ready()` resolves once the file is read into memory.
 
 ## Use the collection
 
 ```typescript
-const inserted = todos.insert({
+const id = await todos.insert({
   id: crypto.randomUUID(),
   title: 'Write docs',
   completed: false,
@@ -42,14 +42,14 @@ const inserted = todos.insert({
 });
 
 const all = todos.find({}).fetch();
-console.log(all.length, inserted.id);
+console.log(all.length, id);
 
-todos.updateOne({ id: inserted.id }, { $set: { completed: true } });
+await todos.updateOne({ id }, { $set: { completed: true } });
 
-todos.removeOne({ id: inserted.id });
+await todos.removeOne({ id });
 ```
 
-All collection methods are sync. `insert` returns the doc, `find` returns a cursor, so `.fetch()` gives the array. No `await` on these calls. `load()` underneath resolves to `{ items }`, with `{ items: [] }` for a missing file.
+Writes are async and resolve after the file lands: `insert` resolves to the id, `updateOne` and `removeOne` to a count. `find` returns a cursor, so `.fetch()` gives the array. Reads underneath resolve to `[]` for a missing file.
 
 ## Add encryption
 
@@ -79,7 +79,7 @@ const ok = adapter<Todo>('todos.json');
 
 Filenames reject `..`, `/`, `\`, null, newlines, control chars, `<>:"|?*`, trailing dots or spaces, bare `.`, and Windows reserved names. Max length is 255. Dotfiles are allowed.
 
-Writes are atomic temp file plus rename, with queued saves. Corrupt plaintext loads as `{ items: [] }` with a `[DATA]` warning. Encrypted failures throw. `save()` throws `Refusing to save` if it cannot read current state. Backups stay off unless you opt in.
+Writes are atomic temp file plus rename, with queued writes. Corrupt plaintext reads as `[]` with a `[DATA]` warning. Encrypted failures throw. Writes throw `refusing to write` if they cannot read current state. Backups stay off unless you opt in.
 
 ## Next steps
 
@@ -88,6 +88,6 @@ Writes are atomic temp file plus rename, with queued saves. Corrupt plaintext lo
 - [Usage-Examples](Usage-Examples): more collection patterns.
 - [Performance-Tips](Performance-Tips): queues and write costs.
 - [Troubleshooting](Troubleshooting): permissions and decrypt errors.
-- [Migration-Guide](Migration-Guide): plaintext to encrypted moves.
+- [Migration-Guide](Migration-Guide): 3.x to 4.x, browser storage, and plaintext to encrypted moves.
 
 License: MIT.

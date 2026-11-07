@@ -8,7 +8,7 @@ See [Usage-Examples](Usage-Examples) for wiring and [Storage-Configuration](Stor
 
 * Path traversal is rejected at construction time. Filenames with `..`, `/`, or `\` throw before any file access.
 * AES-256-GCM authentication detects tampering. Modified ciphertext fails decryption instead of loading.
-* No silent overwrite. `save` throws `Refusing to save` when the current file cannot be read, instead of replacing it with a guess.
+* No silent overwrite. Writes throw `refusing to write` when the current file cannot be read, instead of replacing it with a guess.
 * Keys are non-extractable. Passphrases derive `CryptoKey` objects that the adapter never writes to disk.
 * Plaintext default warns. An adapter without `encrypt` logs a `[SECURITY]` warning so plaintext storage stays visible.
 
@@ -36,7 +36,7 @@ const secure = adapter('secure.json', {
 });
 ```
 
-Each write uses a fresh 16 byte salt and 12 byte IV, so equal inputs give unequal files. Decrypt rejects payloads that do not decode to an array. A missing file still loads as `{ items: [] }`. A corrupt plaintext file loads as `{ items: [] }` with a loud `[DATA]` warning. An encrypted failure throws unless `allowPlaintextFallback` is true.
+Each write uses a fresh 16 byte salt and 12 byte IV, so equal inputs give unequal files. Decrypt rejects payloads that do not decode to an array. A missing file still reads as `[]`. A corrupt plaintext file reads as `[]` with a loud `[DATA]` warning. An encrypted failure throws unless `allowPlaintextFallback` is true.
 
 ## Key rotation with a version map
 
@@ -153,12 +153,11 @@ The vault password is the only secret the user must remember, and the database p
 | `enforceEncryption` | `false` | Throws when `encrypt` or `decrypt` is missing |
 | `allowPlaintextFallback` | `false` | Tries plaintext parse after decrypt failure when true |
 | `validateDecryptedData` | `true` | Rejects decrypted data that fails validation |
-| `propagateCallbackErrors` | `false` | Throws change callback errors instead of logging them |
 | `dataValidator` | `Array.isArray` | Type guard used when validation is on |
-| `createBackups` | `false` | Writes a timestamped backup before each save |
+| `createBackups` | `false` | Writes a timestamped backup before each write |
 | `maxBackups` | `5` | How many backups to keep when backups are on |
 
-`enforceEncryption` checks that both functions are present. `dataValidator` defaults to `Array.isArray`, supply a stricter guard to check item shape. Backups stay off by default because sync writes would fill the directory quickly.
+`enforceEncryption` checks that both functions are present. `dataValidator` defaults to `Array.isArray`, supply a stricter guard to check item shape. Backups stay off by default because frequent writes would fill the directory quickly.
 
 ## Filename rules
 

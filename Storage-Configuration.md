@@ -31,18 +31,20 @@ That resolves to the app data folder for the current platform. No directories ar
 Pass `base_dir` with a `BaseDirectory` member. The key is snake case.
 
 ```typescript
-import { Collection } from '@signaldb/core';
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
-const settings = new Collection({
-  name: 'settings',
-  persistence: adapter('settings.json', {
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter('settings.json', {
     base_dir: BaseDirectory.AppConfig
   })
 });
 
-settings.insert({ id: 'theme', value: 'dark' });
+const settings = new Collection('settings', dataAdapter);
+await settings.ready();
+
+await settings.insert({ id: 'theme', value: 'dark' });
 const theme = settings.findOne({ id: 'theme' });
 ```
 
@@ -107,36 +109,30 @@ One file per collection keeps atomic rename and backup cleanup simple. Use disti
 Match each collection to the directory that fits its lifetime. This pattern covers data, settings, and cache without extra helpers.
 
 ```typescript
-import { Collection } from '@signaldb/core';
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
-const entries = new Collection({
-  name: 'entries',
-  persistence: adapter('entries.json', {
-    base_dir: BaseDirectory.AppLocalData
-  })
+const dataAdapter = new DefaultDataAdapter({
+  storage: (name) => {
+    if (name === 'entries') return adapter('entries.json');
+    if (name === 'ui-settings') {
+      return adapter('ui-settings.json', { base_dir: BaseDirectory.AppConfig });
+    }
+    if (name === 'previews') {
+      return adapter('preview-cache.json', { base_dir: BaseDirectory.AppCache });
+    }
+  }
 });
 
-const uiSettings = new Collection({
-  name: 'ui-settings',
-  persistence: adapter('ui-settings.json', {
-    base_dir: BaseDirectory.AppConfig
-  })
-});
+const entries = new Collection('entries', dataAdapter);
+await entries.ready();
 
-const previews = new Collection({
-  name: 'previews',
-  persistence: adapter('preview-cache.json', {
-    base_dir: BaseDirectory.AppCache
-  })
-});
-
-entries.insert({ id: 'e1', text: 'Keep this' });
+await entries.insert({ id: 'e1', text: 'Keep this' });
 const saved = entries.find({}).fetch();
 ```
 
-Writes go to a temp file then rename over the original, so a crash keeps the prior version. Saves run through a queue, a missing file loads as `{ items: [] }`, and backups stay off unless `security.createBackups` is set.
+Writes go to a temp file then rename over the original, so a crash keeps the prior version. Writes run through a queue, a missing file reads as `[]`, and backups stay off unless `security.createBackups` is set.
 
 ## Related pages
 

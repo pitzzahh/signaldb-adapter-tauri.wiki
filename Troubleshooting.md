@@ -8,7 +8,7 @@ See also: [Installation](Installation), [Storage-Configuration](Storage-Configur
 
 | Field | Detail |
 | --- | --- |
-| Symptom | load or save fails with a permission or scope denial |
+| Symptom | read or write fails with a permission or scope denial |
 | Cause | missing capability entries or scope too narrow |
 | Fix | allow fs in `src-tauri/capabilities/default.json` with a tight scope |
 
@@ -43,10 +43,10 @@ Do not put fs config under `tauri.conf.json`. Capabilities are the only place Ta
 | Cause | file does not exist yet, or filename or `base_dir` differs |
 | Fix | confirm the flat filename and `base_dir`, then read through the collection |
 
-A missing file is normal. The adapter starts with `{ items: [] }` and creates the file on first save.
+A missing file is normal. The adapter reads `[]` and creates the file on setup.
 
 ```typescript
-import { Collection } from '@signaldb/core';
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { BaseDirectory } from '@tauri-apps/plugin-fs';
 
@@ -55,23 +55,42 @@ interface User {
   name: string;
 }
 
-const users = new Collection<User>({
-  name: 'users',
-  persistence: adapter<User>('users.json', {
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter<User>('users.json', {
     base_dir: BaseDirectory.AppLocalData
   })
 });
+
+const users = new Collection<User>('users', dataAdapter);
+await users.ready();
 
 const rows = users.find({}).fetch();
 ```
 
 Check spelling and case. `users.json` and `Users.json` are different files. If you changed `base_dir`, the old file stays in the old location.
 
+## Collection never becomes ready
+
+| Field | Detail |
+| --- | --- |
+| Symptom | `await collection.ready()` rejects, or `isReady()` stays false |
+| Cause | setup failed (often encrypt throwing) or the stored file cannot be read |
+| Fix | pass `onError` to the data adapter to see the cause, then fix setup or the file |
+
+```typescript
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter<User>('users.json'),
+  onError: (name, error) => console.error(`storage failed for ${name}:`, error)
+});
+```
+
+Without `onError`, setup failures are only logged with `console.error`. A collection whose stored data could not be loaded keeps working in memory, empty.
+
 ## Corrupt file
 
 | Field | Detail |
 | --- | --- |
-| Symptom | plaintext load returns empty plus a loud `[DATA]` warning |
+| Symptom | plaintext read returns empty plus a loud `[DATA]` warning |
 | Cause | half-written JSON, manual edit, or mixed plaintext and encrypted bytes |
 | Fix | inspect the file, then delete it for a clean reset if the data is expendable |
 
@@ -88,7 +107,7 @@ Encrypted files behave differently. They throw instead of returning empty, so a 
 | Fix | supply the right version map and keep old passphrases during rotation |
 
 ```typescript
-import { Collection } from '@signaldb/core';
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
@@ -102,14 +121,16 @@ const { encrypt, decrypt } = createEncryption(
   { version: 2 }
 );
 
-const secureUsers = new Collection<User>({
-  name: 'secure-users',
-  persistence: adapter<User>('secure-users.json', {
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter<User>('secure-users.json', {
     encrypt: (data: User[]) => encrypt(data),
     decrypt: (raw: string) => decrypt(raw) as Promise<User[]>,
     security: { enforceEncryption: true }
   })
 });
+
+const secureUsers = new Collection<User>('secure-users', dataAdapter);
+await secureUsers.ready();
 
 const active = secureUsers.find({}).fetch();
 ```
@@ -127,7 +148,7 @@ Keep `allowPlaintextFallback: false`. Turning it on lets a swapped plaintext fil
 The default `dataValidator` is `Array.isArray`. A custom decrypt that returns an object, string, or null will fail on purpose.
 
 ```typescript
-import { Collection } from '@signaldb/core';
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
 import { createEncryption } from '@pitzzahh/signaldb-adapter-tauri/encryption';
 
@@ -138,27 +159,31 @@ interface User {
 
 const { encrypt, decrypt } = createEncryption('long-enough-passphrase-42');
 
-const validated = new Collection<User>({
-  name: 'validated',
-  persistence: adapter<User>('validated.json', {
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter<User>('validated.json', {
     encrypt: (data: User[]) => encrypt(data),
     decrypt: (raw: string) => decrypt(raw) as Promise<User[]>,
     security: { validateDecryptedData: true }
   })
 });
+
+const validated = new Collection<User>('validated', dataAdapter);
+await validated.ready();
 ```
 
 Leave validation on. It catches corruption before bad rows reach memory. Supply a custom `dataValidator` only if your stored shape differs and you check it strictly.
 
-## Refusing to save
+## Refusing to write
 
 | Field | Detail |
 | --- | --- |
-| Symptom | save throws `Refusing to save` to prevent data loss |
+| Symptom | write throws `refusing to write` to prevent data loss |
 | Cause | current file cannot be read, so overwrite would destroy state |
 | Fix | repair the underlying read first, then retry the write |
 
 Common triggers are denied fs scope, a locked file, or a failed decrypt. Check capabilities, confirm the file parses, then insert again. The adapter refuses the write rather than replacing unknown state with a partial copy.
+
+One honest edge: SignalDB updates its in-memory copy before the storage write runs, so a refused write can leave memory ahead of disk. The file itself is never damaged. Recreate the collection (or restart the app) to resync memory from the file.
 
 ## Invalid filename errors
 

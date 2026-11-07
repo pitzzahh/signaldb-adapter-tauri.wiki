@@ -12,7 +12,7 @@ npm install @pitzzahh/signaldb-adapter-tauri
 bun add @pitzzahh/signaldb-adapter-tauri
 ```
 
-Use npm or bun. The package itself has zero runtime dependencies and ships as a browser build, about 8.5KB minified.
+Use npm or bun. The package itself has zero runtime dependencies and ships as a browser build, about 6.05 KB minified.
 
 ## Install peers
 
@@ -20,17 +20,17 @@ Use npm or bun. The package itself has zero runtime dependencies and ships as a 
 npm install @signaldb/core @tauri-apps/api @tauri-apps/plugin-fs
 ```
 
-Versions that work with v2.4.0:
+Versions that work with v4.0.0:
 
 | Package | Range |
 |---|---|
-| `@signaldb/core` | `1.x` |
+| `@signaldb/core` | `2.x` |
 | `@tauri-apps/api` | `2.x` |
 | `@tauri-apps/plugin-fs` | `2.x` |
 | Node | `>=18` |
 | Tauri | `v2` |
 
-Install peers once per app. Skip this step only if your `package.json` already lists them.
+Install peers once per app. Skip this step only if your `package.json` already lists them. If your app is still on `@signaldb/core` 1.x, install the 3.x line instead: `npm install @pitzzahh/signaldb-adapter-tauri@lts-3.1`.
 
 ## Grant filesystem access
 
@@ -58,15 +58,18 @@ Put that block in `src-tauri/capabilities/default.json`. Tauri v2 denies fs acce
 ## Verify import
 
 ```typescript
+import { Collection, DefaultDataAdapter } from '@signaldb/core';
 import { adapter } from '@pitzzahh/signaldb-adapter-tauri';
-import { Collection } from '@signaldb/core';
 
-const myAdapter = adapter('verify.json');
-const col = new Collection({ name: 'verify', persistence: myAdapter });
-col.insert({ id: '1' });
+const dataAdapter = new DefaultDataAdapter({
+  storage: () => adapter('verify.json')
+});
+const col = new Collection('verify', dataAdapter);
+await col.ready();
+const id = await col.insert({ id: '1' });
 ```
 
-That snippet uses a flat filename and sync `insert`. If TypeScript resolves both imports and `insert` returns a doc without `await`, the install is good.
+That snippet uses a flat filename and an awaited `insert` that resolves to the id. If TypeScript resolves both imports and `insert` returns `'1'`, the install is good.
 
 ## Still stuck
 
