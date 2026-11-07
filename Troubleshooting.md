@@ -185,6 +185,16 @@ Common triggers are denied fs scope, a locked file, or a failed decrypt. Check c
 
 One honest edge: SignalDB updates its in-memory copy before the storage write runs, so a refused write can leave memory ahead of disk. The file itself is never damaged. Recreate the collection (or restart the app) to resync memory from the file.
 
+## Two processes writing one file
+
+| Field | Detail |
+| --- | --- |
+| Symptom | updates vanish when the app runs twice |
+| Cause | the write queue lives in memory, so two processes interleave read-modify-write |
+| Fix | enforce single-instance so only one process owns the file |
+
+Each process reads the file, applies its own change, and rewrites: the second rewrite silently drops the first process's change. The file itself never tears (rename is atomic), but updates are lost. Use the Tauri single-instance plugin if your app can launch twice.
+
 ## Invalid filename errors
 
 | Field | Detail |

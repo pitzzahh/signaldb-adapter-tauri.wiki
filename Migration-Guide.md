@@ -196,7 +196,7 @@ Details for 4.0.0:
 
 | Area | Behavior |
 | --- | --- |
-| Writes | per-operation insert/replace/remove, serialized in order, atomic temp write plus rename, no-op writes skip the rewrite |
+| Writes | per-operation insert/replace/remove, serialized in order, atomic temp write plus rename, same-tick bursts share one rewrite, no-op writes skip the rewrite |
 | Reads | `readAll`/`readIds`, corrupt plaintext reads as `[]` with a `[DATA]` warning, encrypted failures throw |
 | Indexes | `createIndex`/`readIndex`/`dropIndex`, built on demand from the collection file, no sidecar files |
 | Filenames | flat only, dotfiles allowed, max 255, rejects `..`, slashes, control chars, `<>:"\|?*`, trailing dots and spaces, bare `.`, and Windows reserved names |

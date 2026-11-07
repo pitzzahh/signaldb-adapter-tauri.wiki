@@ -12,7 +12,7 @@ See [Usage-Examples](Usage-Examples) for wiring and [Storage-Configuration](Stor
 * Keys are non-extractable. Passphrases derive `CryptoKey` objects that the adapter never writes to disk.
 * Plaintext default warns. An adapter without `encrypt` logs a `[SECURITY]` warning so plaintext storage stays visible.
 
-Out of scope: OS level access to the unlocked keychain, memory inspection, and side channels in the Web Crypto implementation.
+Out of scope: OS level access to the unlocked keychain, memory inspection, side channels in the Web Crypto implementation, and rollback (a stale copy of a valid encrypted file still decrypts; swapping files needs local write access, at which point deletion is already possible).
 
 ## Basic encryption
 

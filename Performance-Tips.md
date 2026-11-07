@@ -6,19 +6,21 @@ See also: [Quick-Start](Quick-Start), [Usage-Examples](Usage-Examples), [Storage
 
 ## How writes work
 
-Writes run in order through a queue. The adapter finishes one read-modify-write before it starts the next, and every queued write lands: none are skipped or merged.
+Writes run in order through a queue. The adapter finishes one read-modify-write before it starts the next. Writes submitted in the same tick share one rewrite: `insertMany` fans its items out concurrently, so a 500-item burst costs one file rewrite instead of 500.
 
-Each write rewrites the temp file and renames it over the original. That keeps crash safety. It also means ten writes cost ten full rewrites.
+Each rewrite writes a temp file and renames it over the original. That keeps crash safety. Sequential awaits never batch: ten awaited writes in a loop cost ten full rewrites.
 
 | Operation | File I/O |
 | --- | --- |
-| `insert`, `updateOne`, `removeOne` | one queued write each |
-| `insertMany` | one queued write per item (fans out concurrently) |
+| `insert`, `updateOne`, `removeOne` (awaited) | one rewrite each |
+| `insertMany` | one rewrite for the whole burst |
 | `find().fetch()` | none, memory read |
 
-## Batch with fewer round trips
+## Prefer bursts over loops
 
-`insertMany` is convenient but still performs one file rewrite per item, since the collection fans the batch out over concurrent inserts. The queue keeps those correct, but each pays a full rewrite. For a bulk seed of thousands of rows, call the adapter once instead: `await adapter.insert(rows)` performs a single read-modify-write. Do it before the collection is created, or restart the collection after, so its memory matches the seeded file.
+`await todos.insertMany(batch)` performs one file rewrite for all 500 rows. Looping `await todos.insert(item)` 500 times performs 500 rewrites for the same result, and on an encrypted store pays 500 PBKDF2 derivations instead of one. When the items are already in hand, always pass the array.
+
+For a bulk seed of thousands of rows, calling the adapter once is equivalent: `await adapter.insert(rows)` performs a single read-modify-write. Do it before the collection is created, or restart the collection after, so its memory matches the seeded file.
 
 ```typescript
 import { Collection, DefaultDataAdapter } from '@signaldb/core';
@@ -46,7 +48,7 @@ const batch: Todo[] = Array.from({ length: 500 }, (_, i) => ({
 await todos.insertMany(batch);
 ```
 
-Looping `await todos.insert(item)` 500 times costs the same 500 rewrites with 500 round trips. `insertMany` at least overlaps them through the queue. Either way, every write is awaited through to disk, so throughput is bounded by file I/O.
+Looping `await todos.insert(item)` 500 times costs 500 rewrites with 500 round trips. `insertMany` costs one rewrite for the same rows. Sequential throughput stays bounded by file I/O either way, since every write is awaited through to disk.
 
 ## No-op writes are free
 

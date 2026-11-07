@@ -35,7 +35,7 @@ Collection writes are async and resolve after the file lands. `insert` resolves 
 // [] when the file is missing
 ```
 
-Writes go to a temp file then rename over the original, so a crash mid write keeps the prior version. Concurrent writes run through a queue in order, and each one lands: nothing is skipped or merged.
+Writes go to a temp file then rename over the original, so a crash mid write keeps the prior version. Concurrent writes run through a queue in order. Writes submitted in the same tick share one file rewrite, applied in order.
 
 Missing files read as `[]`. Corrupt plaintext JSON also reads as `[]`, with a loud `[DATA]` console warning. Encrypted read failures throw, unless you set `allowPlaintextFallback: true`, which carries downgrade risk.
 
